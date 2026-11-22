@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docforge"
+version = "0.1.0"
+description = "Professional document editing toolkit built for AI agents. CLI, Python API and MCP server."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Alfredo Ramos"}]
+requires-python = ">=3.10"
+dependencies = [
+    "python-docx>=1.1",
+    "pypdf>=5",
+    "reportlab>=4",
+]
+
+[project.scripts]
+docforge = "docforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["docforge*"]

@@ -60,8 +60,8 @@ class TestDocforge(unittest.TestCase):
 
     def test_list_ops(self):
         ops = list_ops()
-        self.assertEqual(len(ops), 6)
-        for name in ("add_heading", "add_paragraph", "add_table",
+        self.assertEqual(len(ops), 7)
+        for name in ("add_heading", "add_paragraph", "add_table", "add_list",
                      "add_page_break", "replace_text", "set_metadata"):
             self.assertIn(name, ops)
 
@@ -200,6 +200,25 @@ class TestDocforge(unittest.TestCase):
         self.assertEqual(len(tables), 2)
         self.assertEqual(tables[1], [["x", "y"], ["3", "4"]])
 
+    def test_op_add_list(self):
+        out = apply_ops(self.docx, self.out("l.docx"), [
+            {"op": "add_list", "items": ["one", "two", "three"]},
+            {"op": "add_list", "items": ["first", "second"], "style": "number"},
+        ])
+        self.assertEqual(out["ops_applied"], ["add_list", "add_list"])
+        text = read_text(self.out("l.docx"))["text"]
+        for word in ("one", "two", "three", "first", "second"):
+            self.assertIn(word, text)
+        from docx import Document
+
+        paras = Document(self.out("l.docx")).paragraphs
+        styles = [p.style.name for p in paras if p.text in ("one", "first")]
+        self.assertEqual(styles, ["List Bullet", "List Number"])
+        with self.assertRaises(ValueError):
+            apply_ops(self.docx, self.out("l2.docx"), [{"op": "add_list", "items": []}])
+        with self.assertRaises(ValueError):
+            apply_ops(self.docx, self.out("l3.docx"), [{"op": "add_list", "items": ["x"], "style": "stars"}])
+
     def test_op_add_page_break(self):
         out = apply_ops(self.docx, self.out("pb.docx"), [{"op": "add_page_break"}])
         self.assertEqual(out["ops_applied"], ["add_page_break"])
@@ -242,7 +261,7 @@ class TestDocforge(unittest.TestCase):
                              cwd=os.path.join(os.path.dirname(__file__), ".."))
         self.assertEqual(res.returncode, 0, res.stderr)
         ops = json.loads(res.stdout)
-        self.assertEqual(len(ops), 6)
+        self.assertEqual(len(ops), 7)
         self.assertIn("replace_text", ops)
 
     def test_cli_describe(self):

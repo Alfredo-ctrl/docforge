@@ -32,6 +32,17 @@ def _add_paragraph(doc, p):
     doc.add_paragraph(_str("add_paragraph", p, "text"))
 
 
+def _add_list(doc, p):
+    items = p.get("items")
+    if not isinstance(items, list) or not items or not all(isinstance(i, str) for i in items):
+        raise ValueError("'add_list': 'items' has to be a non-empty list of strings")
+    style = p.get("style", "bullet")
+    if style not in ("bullet", "number"):
+        raise ValueError("'add_list': 'style' has to be 'bullet' or 'number'")
+    for item in items:
+        doc.add_paragraph(item, style="List Bullet" if style == "bullet" else "List Number")
+
+
 def _add_table(doc, p):
     rows = p.get("rows")
     if not isinstance(rows, list) or not rows or not all(isinstance(r, list) and r for r in rows):
@@ -88,6 +99,7 @@ def _set_metadata(doc, p):
 OPS = {
     "add_heading": {"description": "Add a heading, level 1-6.", "params": {"text": {"type": "string"}, "level": {"type": "integer", "default": 1, "min": 1, "max": 6}}, "run": _add_heading},
     "add_paragraph": {"description": "Add a paragraph of text at the end.", "params": {"text": {"type": "string"}}, "run": _add_paragraph},
+    "add_list": {"description": "Add a bulleted or numbered list at the end.", "params": {"items": {"type": "array", "items": {"type": "string"}}, "style": {"type": "string", "enum": ["bullet", "number"], "default": "bullet"}}, "run": _add_list},
     "add_table": {"description": "Add a table from a list of rows (list of lists of strings).", "params": {"rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}, "run": _add_table},
     "add_page_break": {"description": "Insert a page break.", "params": {}, "run": _add_page_break},
     "replace_text": {"description": "Replace every occurrence of 'old' with 'new'.", "params": {"old": {"type": "string"}, "new": {"type": "string"}}, "run": _replace_text},

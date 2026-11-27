@@ -232,6 +232,38 @@ class TestDocforge(unittest.TestCase):
         self.assertIn("final", text)
         self.assertNotIn("draft", text)
 
+    def test_op_replace_text_split_across_runs_keeps_bold(self):
+        from docx import Document
+        path = self.out("split.docx")
+        doc = Document()
+        para = doc.add_paragraph()
+        para.add_run("Hello ")
+        bold = para.add_run("wo")
+        bold.bold = True
+        para.add_run("rld, see you.")
+        doc.save(path)
+        out = apply_ops(path, self.out("split-out.docx"),
+                        [{"op": "replace_text", "old": "world", "new": "there"}])
+        self.assertEqual(out["ops_applied"], ["replace_text"])
+        paras = Document(self.out("split-out.docx")).paragraphs
+        self.assertEqual(paras[0].text, "Hello there, see you.")
+        runs = [(r.text, bool(r.bold)) for r in paras[0].runs if r.text]
+        self.assertIn(("there", True), runs)
+        self.assertIn(("Hello ", False), runs)
+
+    def test_to_pdf_escapes_markup(self):
+        from docx import Document
+        path = self.out("markup.docx")
+        doc = Document()
+        doc.add_paragraph("Use <b> tags & ampersands like this: a < b & c > d.")
+        doc.save(path)
+        out = self.out("markup.pdf")
+        to_pdf(path, out)
+        self.assertTrue(os.path.getsize(out) > 500)
+        text = read_text(out)["text"]
+        self.assertIn("<b>", text)
+        self.assertIn("&", text)
+
     def test_op_replace_text_missing(self):
         with self.assertRaises(ValueError):
             apply_ops(self.docx, self.out("r2.docx"),
@@ -286,6 +318,19 @@ class TestDocforge(unittest.TestCase):
                              cwd=os.path.join(os.path.dirname(__file__), ".."))
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertTrue(os.path.getsize(self.out("cli.pdf")) > 500)
+
+    def test_cli_read_markdown(self):
+        res = subprocess.run([sys.executable, "-m", "docforge.cli", "read",
+                              "-i", self.docx, "--as", "markdown"],
+                             capture_output=True, text=True,
+                             cwd=os.path.join(os.path.dirname(__file__), ".."))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        out = json.loads(res.stdout)
+        self.assertEqual(out["format"], "docx")
+        self.assertIn("# Intro", out["markdown"])
+        self.assertIn("Hello world", out["markdown"])
+        self.assertIn("| Name | Value |", out["markdown"])
+        self.assertIn("| alpha | 1 |", out["markdown"])
 
     def test_cli_edit(self):
         res = subprocess.run([sys.executable, "-m", "docforge.cli", "edit",

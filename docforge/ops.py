@@ -3,6 +3,8 @@
 Every op edits a .docx in place in memory, then the result is saved once.
 """
 
+import os
+
 from docx import Document
 
 from .documents import describe
@@ -62,25 +64,60 @@ def _add_page_break(doc, p):
     doc.add_page_break()
 
 
+def _replace_in_paragraph(para, old, new):
+    """Replace every occurrence of old in one paragraph, run by run.
+
+    A match inside a single run keeps that run's formatting. A match split
+    across runs puts the replacement in the first run of the match, so the
+    rest of the paragraph keeps its formatting instead of being rebuilt.
+    """
+    if not para.runs:
+        return False
+    found = False
+    start = 0
+    while True:
+        runs = para.runs
+        full = "".join(r.text for r in runs)
+        i = full.find(old, start)
+        if i < 0:
+            return found
+        found = True
+        j = i + len(old)
+        first = last = None
+        pos = 0
+        for k, r in enumerate(runs):
+            end = pos + len(r.text)
+            if first is None and r.text and i < end:
+                first, first_off = k, i - pos
+            if r.text and j - 1 < end:
+                last, last_off = k, j - 1 - pos
+                break
+            pos = end
+        before = runs[first].text[:first_off]
+        after = runs[last].text[last_off + 1:]
+        if first == last:
+            runs[first].text = before + new + after
+        else:
+            runs[first].text = before + new
+            for k in range(first + 1, last):
+                runs[k].text = ""
+            runs[last].text = after
+        start = i + len(new)
+
+
 def _replace_text(doc, p):
     old = _str("replace_text", p, "old")
     new = _str("replace_text", p, "new")
+    if not old:
+        raise ValueError("'replace_text': 'old' can't be empty")
     found = False
     for para in doc.paragraphs:
-        if old in para.text:
-            found = True
-            for run in para.runs:
-                if old in run.text:
-                    run.text = run.text.replace(old, new)
-            if old in para.text:  # split across runs: rebuild the paragraph
-                para.text = para.text.replace(old, new)
+        found = _replace_in_paragraph(para, old, new) or found
     for table in doc.tables:
         for row in table.rows:
             for cell in row.cells:
                 for para in cell.paragraphs:
-                    if old in para.text:
-                        found = True
-                        para.text = para.text.replace(old, new)
+                    found = _replace_in_paragraph(para, old, new) or found
     if not found:
         raise ValueError(f"'replace_text': '{old}' not found in the document")
 
@@ -102,7 +139,7 @@ OPS = {
     "add_list": {"description": "Add a bulleted or numbered list at the end.", "params": {"items": {"type": "array", "items": {"type": "string"}}, "style": {"type": "string", "enum": ["bullet", "number"], "default": "bullet"}}, "run": _add_list},
     "add_table": {"description": "Add a table from a list of rows (list of lists of strings).", "params": {"rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}, "run": _add_table},
     "add_page_break": {"description": "Insert a page break.", "params": {}, "run": _add_page_break},
-    "replace_text": {"description": "Replace every occurrence of 'old' with 'new'.", "params": {"old": {"type": "string"}, "new": {"type": "string"}}, "run": _replace_text},
+    "replace_text": {"description": "Replace every occurrence of 'old' with 'new'. A match split across formatted runs keeps the first run's formatting.", "params": {"old": {"type": "string"}, "new": {"type": "string"}}, "run": _replace_text},
     "set_metadata": {"description": "Set the document title and/or author.", "params": {"title": {"type": "string"}, "author": {"type": "string"}}, "run": _set_metadata},
 }
 
@@ -114,8 +151,6 @@ def list_ops():
 def apply_ops(input_path, output_path, ops):
     if not isinstance(ops, list) or not ops:
         raise ValueError("ops has to be a non-empty list, e.g. [{\"op\": \"add_paragraph\", \"text\": \"hi\"}]")
-    import os
-
     if os.path.splitext(input_path)[1].lower() != ".docx":
         raise ValueError("apply_ops only edits .docx files")
     doc = Document(input_path)

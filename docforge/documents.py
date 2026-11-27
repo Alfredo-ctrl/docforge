@@ -1,5 +1,6 @@
 """Read, write and convert documents. .docx and .pdf in, plain text out."""
 
+import html
 import os
 
 from docx import Document as _Docx
@@ -79,8 +80,8 @@ def read_text(path):
 
 
 def read_tables(path):
-    """Tables as list of rows. PDF table extraction is unreliable, so PDFs
-    honestly return an empty list with a note instead of garbage."""
+    """Tables as list of rows. PDFs return {"tables": [], "note": ...}
+    because table extraction from PDF is unreliable."""
     _exists(path)
     ext = _ext(path)
     if ext == ".docx":
@@ -153,7 +154,7 @@ def to_pdf(input_path, output):
     """Render a .docx or .txt into a real PDF with reportlab."""
     _exists(input_path)
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     ext = _ext(input_path)
@@ -175,24 +176,33 @@ def to_pdf(input_path, output):
     else:
         raise ValueError(f"to_pdf only takes .docx or .txt, got '{ext}'")
 
-    styles = getSampleStyleSheet()
+    styles = {"Normal": ParagraphStyle("Normal", fontName="Helvetica",
+                                             fontSize=11, leading=14, spaceAfter=6)}
+    for level, size in ((1, 18), (2, 15), (3, 13), (4, 12), (5, 11), (6, 10)):
+        styles[f"Heading{level}"] = ParagraphStyle(
+            f"Heading{level}", fontName="Helvetica-Bold", fontSize=size,
+            leading=size + 4, spaceBefore=10, spaceAfter=4)
     story = []
     for block in blocks:
         if block[0] == "heading":
-            story.append(Paragraph(block[2], styles[f"Heading{block[1]}"]))
+            story.append(Paragraph(html.escape(block[2]), styles[f"Heading{block[1]}"]))
         elif block[0] == "para":
-            story.append(Paragraph(block[1], styles["Normal"]))
+            story.append(Paragraph(html.escape(block[1]), styles["Normal"]))
         else:
-            t = Table(block[1])
-            t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, "grey")]))
+            t = Table([[html.escape(c) for c in row] for row in block[1]])
+            t.setStyle(TableStyle([
+                ("GRID", (0, 0), (-1, -1), 0.5, "grey"),
+                ("BACKGROUND", (0, 0), (-1, 0), "#eeeeee"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]))
             story.append(t)
         story.append(Spacer(1, 6))
     SimpleDocTemplate(output, pagesize=A4).build(story)
     return {"output": output, **describe(output)}
 
 
-def to_markdown(input_path, output):
-    """Convert a .docx or .pdf to Markdown."""
+def markdown_text(input_path):
+    """Markdown text for a .docx or .pdf, without writing a file."""
     _exists(input_path)
     ext = _ext(input_path)
     if ext == ".docx":
@@ -210,12 +220,16 @@ def to_markdown(input_path, output):
                     for row in rows[1:]:
                         lines.append("| " + " | ".join(row) + " |")
             lines.append("")
-        text = "\n".join(lines)
-    elif ext == ".pdf":
+        return "\n".join(lines)
+    if ext == ".pdf":
         reader = PdfReader(input_path)
-        text = "\n\n".join(p.extract_text() or "" for p in reader.pages)
-    else:
-        raise ValueError(f"to_markdown only takes .docx or .pdf, got '{ext}'")
+        return "\n\n".join(p.extract_text() or "" for p in reader.pages)
+    raise ValueError(f"to_markdown only takes .docx or .pdf, got '{ext}'")
+
+
+def to_markdown(input_path, output):
+    """Convert a .docx or .pdf to Markdown."""
+    text = markdown_text(input_path)
     with open(output, "w", encoding="utf-8") as f:
         f.write(text)
     return {"output": output, "words": _words(text)}

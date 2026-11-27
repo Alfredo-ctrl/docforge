@@ -11,6 +11,7 @@ from . import (
     create_docx,
     describe,
     list_ops,
+    markdown_text,
     read_tables,
     read_text,
 )
@@ -53,7 +54,7 @@ def cmd_read(args):
         else:
             result = read_text(args.input)
             if args.as_format == "markdown":
-                result = {"format": result["format"], "markdown": result["text"]}
+                result = {"format": result["format"], "markdown": markdown_text(args.input)}
     except ValueError as e:
         _fail(str(e))
     _ok(result)

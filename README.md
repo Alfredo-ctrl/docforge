@@ -1,8 +1,8 @@
 # docforge
 
-Document editing for AI agents. No GUI, no account, no vendor lock-in: a CLI, a Python API and an MCP server that any agent can drive — Muse, Antigravity, Codex, Claude Code, or a local model.
+Edit Word documents from the terminal: add headings and paragraphs, replace text, set the author. It also reads .docx and .pdf, and converts between .docx, .pdf, .md and .txt. It does not edit PDFs — it only reads them.
 
-It works on .docx and .pdf files with python-docx, pypdf and reportlab, so install the package and you are set.
+It edits .docx files. It reads .docx and .pdf, and converts between .docx, .pdf, .md and .txt.
 
 ## Install
 
@@ -50,14 +50,15 @@ Output is JSON, so it is easy to parse:
 
 ## How an agent uses it
 
-You translate the user's words into ops. `docforge ops` lists every operation with its parameters, so there is nothing to guess. Examples:
+You turn the user's words into ops. `docforge ops` lists every operation with its parameters, so there is nothing to guess. The usual requests:
 
 - "add a summary section at the end" -> add_heading, add_paragraph
 - "fix the company name everywhere" -> replace_text
 - "turn this into a PDF" -> convert
-- "what is in this file?" -> describe, read
+- "what is in this file, as Markdown?" -> read --as markdown
+- "pull the tables out of it" -> read --as tables
 
-If the user asks for something that is not an op yet, add it — see CONTRIBUTING.md. That is the whole point: the tool grows with what people ask for.
+If a document job is not an op yet, add it following CONTRIBUTING.md — one function, one entry, one test.
 
 ## Use it from Python
 
@@ -79,7 +80,7 @@ out = apply_ops("report.docx", "report-v2.docx", [
 
 ## MCP server
 
-Any MCP client can use docforge as tools:
+Any MCP client can use docforge as tools, including create_document:
 
 ```sh
 docforge mcp

@@ -1,13 +1,11 @@
 # docforge
 
-Edit Word documents from the terminal: add headings and paragraphs, replace text, set the author. It also reads .docx and .pdf, and converts between .docx, .pdf, .md and .txt. It does not edit PDFs — it only reads them.
-
-It edits .docx files. It reads .docx and .pdf, and converts between .docx, .pdf, .md and .txt.
+Edit Word documents from the terminal: add headings and paragraphs, replace text, set the author. It also reads .docx and .pdf, and converts between .docx, .pdf, .md and .txt.
 
 ## Install
 
 ```sh
-pip install docforge
+pip install git+https://github.com/Alfredo-ctrl/docforge.git
 ```
 
 ## Use it from the terminal
@@ -50,13 +48,21 @@ Output is JSON, so it is easy to parse:
 
 ## How an agent uses it
 
-You turn the user's words into ops. `docforge ops` lists every operation with its parameters, so there is nothing to guess. The usual requests:
+You turn the user's words into ops. `docforge ops` lists every operation with its parameters, so there is nothing to guess.
 
-- "add a summary section at the end" -> add_heading, add_paragraph
-- "fix the company name everywhere" -> replace_text
-- "turn this into a PDF" -> convert
-- "what is in this file, as Markdown?" -> read --as markdown
-- "pull the tables out of it" -> read --as tables
+A real example: the weekly class report. Your notes are rough; the delivery is a .docx with a title, your name, and a PDF copy:
+
+```sh
+docforge create -o reporte.docx --structure '{
+  "title": "Reporte semanal — Análisis y minería de datos",
+  "author": "Alfredo Ramos",
+  "sections": [{"heading": "Avance", "paragraphs": ["EDA del dataset terminada: 32,581 filas, 12 columnas."]}]
+}'
+
+docforge convert -i reporte.docx -o reporte.pdf
+```
+
+Same shape as the usual requests — "add a summary section at the end" -> add_heading, add_paragraph; "fix the company name everywhere" -> replace_text; "turn this into a PDF" -> convert; "what is in this file, as Markdown?" -> read --as markdown; "pull the tables out of it" -> read --as tables.
 
 If a document job is not an op yet, add it following CONTRIBUTING.md — one function, one entry, one test.
 
